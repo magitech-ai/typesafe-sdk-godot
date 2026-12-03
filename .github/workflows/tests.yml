@@ -29,6 +29,9 @@ jobs:
       - name: Asset extractor tests
         run: ./Godot_v4.7.2-stable_linux.x86_64 --headless --path . --script res://tests/test_asset_extractor.gd
 
+      - name: Wire encoding tests
+        run: ./Godot_v4.7.2-stable_linux.x86_64 --headless --path . --script res://tests/test_wire_encoding.gd
+
   live-end-to-end:
     name: Live end-to-end (needs TYPESAFE_API_KEY)
     runs-on: ubuntu-latest
