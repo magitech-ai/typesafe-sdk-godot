@@ -30,6 +30,7 @@ func _run() -> void:
 	_test_encoder_does_not_mutate_input()
 	_test_packed_float_arrays_converted()
 	_test_cyclic_payload_fails_loudly()
+	_test_non_string_keys_survive()
 	_test_deep_payload_fails_loudly()
 	_test_no_bare_payload_stringify_in_clients()
 	await _test_wire_body_via_local_server()
@@ -130,13 +131,35 @@ func _test_cyclic_payload_fails_loudly() -> void:
 	a["self"] = a
 	var res := TypeSafeJson.encode_request({"loop": a})
 	check(res.error_message != "", "cyclic payload reports error_message")
-	check(res.error_message.find("ircular") != -1, "error names the circular reference")
+	check(res.error_message.begins_with("Circular reference detected"), "marker detection reports the circular-reference message, not the depth cap")
 	check(res.body == "", "no body is produced for a cyclic payload")
+
+	# A branching cycle without marker detection would traverse exponentially
+	# before the depth cap fired; pinning the circular message pins detection.
+	var branch := {}
+	for i in 6:
+		branch["self_%d" % i] = branch
+	var res_branch := TypeSafeJson.encode_request({"root": branch})
+	check(res_branch.error_message.begins_with("Circular reference detected"), "branching self-referential dictionary is caught by marker detection")
 
 	var mixed := {}
 	mixed["inner"] = {"back": mixed}
 	var res2 := TypeSafeJson.encode_request({"outer": mixed})
 	check(res2.error_message != "" and res2.body == "", "indirect cycle caught")
+
+
+func _test_non_string_keys_survive() -> void:
+	print("\n--- Non-string dictionary keys encode as stringified keys ---")
+	var payload := {"meta": {1: "a", true: "yes", 2.5: "mid"}, "after": "kept"}
+	var res := TypeSafeJson.encode_request(payload)
+	check(res.error_message == "", "non-string keys produce no error (no silent abort)")
+	var parsed: Variant = JSON.parse_string(res.body)
+	check(parsed is Dictionary, "body is valid JSON")
+	if parsed is Dictionary:
+		check(parsed["meta"] is Dictionary and parsed["meta"].get("1") == "a", "int key stringified on the wire")
+		check(parsed["meta"].get("true") == "yes", "bool key stringified on the wire")
+		check(parsed["meta"].get("2.5") == "mid", "float key stringified on the wire")
+		check(parsed["after"] == "kept", "sibling values survive (no nulled subtree)")
 
 
 func _test_deep_payload_fails_loudly() -> void:
@@ -166,8 +189,10 @@ func _test_no_bare_payload_stringify_in_clients() -> void:
 			continue
 		var file := FileAccess.open("res://addons/typesafe_sdk/clients/" + f, FileAccess.READ)
 		var source := file.get_as_text()
-		check(not source.contains("JSON.stringify(payload"), "%s routes request bodies through TypeSafeJson" % f)
-		check(not source.contains("JSON.stringify(pending"), "%s does not re-stringify pending payloads" % f)
+		if f == "TypeSafeClient.gd":
+			check(source.contains("TypeSafeJson.encode_request"), "TypeSafeClient.gd encodes request bodies via TypeSafeJson")
+		check(not source.contains("JSON.stringify(payload"), "%s contains no raw JSON.stringify(payload" % f)
+		check(not source.contains("JSON.stringify(pending"), "%s contains no raw JSON.stringify(pending" % f)
 
 
 func _test_wire_body_via_local_server() -> void:

@@ -79,7 +79,10 @@ static func _encode_value(p_val: Variant, errors: Array, cycle_marker: String, d
 				marker_set = true
 			var out_dict := {}
 			for k in dict_val:
-				if marker_set and k == cycle_marker:
+				# Keys may be any Variant; only compare String keys against the
+				# marker (a non-string == String comparison aborts the frame in
+				# GDScript, which would silently null the subtree).
+				if marker_set and typeof(k) == TYPE_STRING and k == cycle_marker:
 					continue
 				out_dict[k] = _encode_value(dict_val[k], errors, cycle_marker, depth + 1)
 				if errors.size() > 0:

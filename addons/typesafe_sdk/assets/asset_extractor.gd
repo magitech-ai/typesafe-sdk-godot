@@ -100,7 +100,10 @@ static func _clone_and_extract(p_val: Variant, out_assets: Dictionary, known_ass
 				marker_set = true
 			var cloned_dict := {}
 			for k in dict_val:
-				if marker_set and k == cycle_marker:
+				# Keys may be any Variant; only compare String keys against the
+				# marker (a non-string == String comparison aborts the frame in
+				# GDScript, which would silently null the subtree).
+				if marker_set and typeof(k) == TYPE_STRING and k == cycle_marker:
 					continue
 				cloned_dict[str(k)] = _clone_and_extract(dict_val[k], out_assets, known_assets, errors, cycle_marker, depth + 1)
 				if errors.size() > 0:

@@ -163,7 +163,6 @@ func _execute_system_one(state: Variant, questions: Dictionary, p_assets: Varian
 		"attempt": 0,
 		"timeout": timeout,
 		"start_time": Time.get_ticks_msec() / 1000.0,
-		"payload": payload,
 		"headers": headers,
 		"headers_dict": headers_dict,
 		"response_model": p_response_model,
