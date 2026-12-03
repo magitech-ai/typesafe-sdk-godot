@@ -125,13 +125,13 @@ func _execute_system_one(state: Variant, questions: Dictionary, p_assets: Varian
 			idx += 1
 		payload["assets"] = assets_map
 
-		var json_str := JSON.stringify(payload)
+		var json_str := TypeSafeJson.encode_request(payload)
 		var mp_res := TypeSafeMultipart.encode_request(json_str, extraction.assets)
 		headers = _build_headers(extra_headers, mp_res["content_type"], true)
 		raw_body = mp_res["body"]
 		is_raw = true
 	else:
-		var json_str := JSON.stringify(payload)
+		var json_str := TypeSafeJson.encode_request(payload)
 		if config.enable_zstd:
 			var utf8_bytes := json_str.to_utf8_buffer()
 			if utf8_bytes.size() >= 1024:
@@ -167,7 +167,7 @@ func _execute_system_one(state: Variant, questions: Dictionary, p_assets: Varian
 	if is_raw:
 		send_error = http.request_raw(config.system_one_url(), headers, HTTPClient.METHOD_POST, raw_body)
 	else:
-		send_error = http.request(config.system_one_url(), headers, HTTPClient.METHOD_POST, JSON.stringify(payload))
+		send_error = http.request(config.system_one_url(), headers, HTTPClient.METHOD_POST, TypeSafeJson.encode_request(payload))
 
 	if send_error != OK:
 		_cleanup_request(request_id)
@@ -501,7 +501,7 @@ func _on_retry_timer_timeout(timer: Timer, request_id: int) -> void:
 	if pending.get("is_raw", false):
 		error = http.request_raw(config.system_one_url(), pending.get("headers", PackedStringArray()), HTTPClient.METHOD_POST, pending.get("raw_body", PackedByteArray()))
 	else:
-		error = http.request(config.system_one_url(), pending.get("headers", PackedStringArray()), HTTPClient.METHOD_POST, JSON.stringify(pending.get("payload", {})))
+		error = http.request(config.system_one_url(), pending.get("headers", PackedStringArray()), HTTPClient.METHOD_POST, TypeSafeJson.encode_request(pending.get("payload", {})))
 	if error != OK:
 		_cleanup_request(request_id)
 		evaluation_failed.emit(TypeSafeAPIConnectionError.new("Failed to resend request: %s" % error))
