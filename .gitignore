@@ -9,6 +9,9 @@
 # Environment variables
 .env
 
+# Session marker (never commit)
+.session
+
 # Logs and OS/editor junk
 *.log
 .DS_Store
