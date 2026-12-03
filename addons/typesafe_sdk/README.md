@@ -7,6 +7,12 @@
 - Endpoint: `POST {base_url}/v1/systemone`, models: `GET {base_url}/v1/models`
 - Default base URL: `https://api.typesafe.ai` · default model: `jev-latest`
 - Default timeout: `10.0`s per HTTP operation (config) · retry budget `30.0`s
+- JSON requests ≥ `1024` bytes are zstd-compressed by default
+  (`config.enable_zstd`); set it to `false` for endpoints that reject
+  `Content-Encoding: zstd`. Non-finite floats (`INF`/`NaN`) anywhere in a
+  request are encoded as `"Infinity"`/`"-Infinity"`/`"NaN"` strings, matching
+  the Python SDK; over-deep or circular payloads fail loudly via
+  `evaluation_failed` instead of being sent.
 - Env vars: `TYPESAFE_API_KEY`, `TYPESAFE_BASE_URL`, `TYPESAFE_DEFAULT_MODEL`,
   `TYPESAFE_LOG_LEVEL` (`debug`/`info`/`warning`/`error`/`off`)
 
@@ -51,7 +57,7 @@ client.system_one(
 - `assets/` — `TypeSafeImage`, `AssetExtractor`
 - `responses/` — `SystemOneResponse`, `Usage`, `ListModelsResponse`, `ModelMetadata`
 - `errors/` — `TypeSafeError` and all API/connection/timeout/validation errors
-- `core/` — `TypeSafeConfig`, `TypeSafeConstants`, `TypeSafeLogger`, `RetryPolicy`, `TypeSafeMultipart`
+- `core/` — `TypeSafeConfig`, `TypeSafeConstants`, `TypeSafeLogger`, `TypeSafeJson`, `RetryPolicy`, `TypeSafeMultipart`
 - `examples/` — runnable scene script
 
 - `AsyncTypeSafeClient` extends `TypeSafeClient` (same signal-based async API;
@@ -102,6 +108,10 @@ client.system_one(
 
 - `tests/parity_check.gd` — offline checks, no key needed:
   `Godot --headless --path <project> --script res://tests/parity_check.gd`
+- `tests/test_asset_extractor.gd` — asset-extraction error handling (issue #1):
+  same invocation with `--script res://tests/test_asset_extractor.gd`
+- `tests/test_wire_encoding.gd` — wire-encoding parity (issue #5):
+  same invocation with `--script res://tests/test_wire_encoding.gd`
 - `tests/live_e2e_check.gd` — live round-trip, needs `TYPESAFE_API_KEY`:
   same invocation with `--script res://tests/live_e2e_check.gd`
 - `tests/test_end_user_experience.gd` — comprehensive end-user stability suite:

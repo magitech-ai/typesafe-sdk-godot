@@ -113,6 +113,7 @@ func _execute_system_one(state: Variant, questions: Dictionary, p_assets: Varian
 
 	var is_raw := false
 	var raw_body := PackedByteArray()
+	var json_body := ""
 	var headers: PackedStringArray
 
 	if extraction.has_images:
@@ -125,15 +126,24 @@ func _execute_system_one(state: Variant, questions: Dictionary, p_assets: Varian
 			idx += 1
 		payload["assets"] = assets_map
 
-		var json_str := JSON.stringify(payload)
-		var mp_res := TypeSafeMultipart.encode_request(json_str, extraction.assets)
+	var encoding := TypeSafeJson.encode_request(payload)
+	if encoding.error_message != "":
+		# Over-deep or cyclic payload (possible via extra_body): fail loudly
+		# before anything is sent, mirroring the extraction error channel.
+		http.queue_free()
+		var enc_err := TypeSafeError.new("Request encoding failed: " + encoding.error_message)
+		_call_deferred_failed(enc_err)
+		return ERR_INVALID_DATA
+	json_body = encoding.body
+
+	if extraction.has_images:
+		var mp_res := TypeSafeMultipart.encode_request(json_body, extraction.assets)
 		headers = _build_headers(extra_headers, mp_res["content_type"], true)
 		raw_body = mp_res["body"]
 		is_raw = true
 	else:
-		var json_str := JSON.stringify(payload)
 		if config.enable_zstd:
-			var utf8_bytes := json_str.to_utf8_buffer()
+			var utf8_bytes := json_body.to_utf8_buffer()
 			if utf8_bytes.size() >= 1024:
 				raw_body = utf8_bytes.compress(FileAccess.COMPRESSION_ZSTD)
 				headers = _build_headers(extra_headers, "application/json", has_box_questions)
@@ -153,12 +163,12 @@ func _execute_system_one(state: Variant, questions: Dictionary, p_assets: Varian
 		"attempt": 0,
 		"timeout": timeout,
 		"start_time": Time.get_ticks_msec() / 1000.0,
-		"payload": payload,
 		"headers": headers,
 		"headers_dict": headers_dict,
 		"response_model": p_response_model,
 		"is_raw": is_raw,
 		"raw_body": raw_body,
+		"json_body": json_body,
 	}
 	http.request_completed.connect(_on_request_completed.bind(request_id))
 
@@ -167,7 +177,7 @@ func _execute_system_one(state: Variant, questions: Dictionary, p_assets: Varian
 	if is_raw:
 		send_error = http.request_raw(config.system_one_url(), headers, HTTPClient.METHOD_POST, raw_body)
 	else:
-		send_error = http.request(config.system_one_url(), headers, HTTPClient.METHOD_POST, JSON.stringify(payload))
+		send_error = http.request(config.system_one_url(), headers, HTTPClient.METHOD_POST, json_body)
 
 	if send_error != OK:
 		_cleanup_request(request_id)
@@ -501,7 +511,7 @@ func _on_retry_timer_timeout(timer: Timer, request_id: int) -> void:
 	if pending.get("is_raw", false):
 		error = http.request_raw(config.system_one_url(), pending.get("headers", PackedStringArray()), HTTPClient.METHOD_POST, pending.get("raw_body", PackedByteArray()))
 	else:
-		error = http.request(config.system_one_url(), pending.get("headers", PackedStringArray()), HTTPClient.METHOD_POST, JSON.stringify(pending.get("payload", {})))
+		error = http.request(config.system_one_url(), pending.get("headers", PackedStringArray()), HTTPClient.METHOD_POST, pending.get("json_body", ""))
 	if error != OK:
 		_cleanup_request(request_id)
 		evaluation_failed.emit(TypeSafeAPIConnectionError.new("Failed to resend request: %s" % error))

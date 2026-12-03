@@ -31,6 +31,7 @@ func _run() -> void:
 	_test_shared_reference_no_false_positive()
 	_test_no_marker_left_behind()
 	_test_clone_never_carries_marker()
+	_test_non_string_keys_survive()
 	_test_typed_and_read_only_dictionaries()
 	_test_depth_boundary()
 	_test_sentinel_like_string_passes_through()
@@ -125,7 +126,7 @@ func _test_circular_dict_detected() -> void:
 	a["self"] = a
 	var res := AssetExtractor.extract({"start": a}, {})
 	check(res.error_message != "", "self-referencing dictionary reports error_message")
-	check(res.error_message.find("ircular") != -1, "error names the circular reference")
+	check(res.error_message.begins_with("Circular reference detected"), "marker detection reports the circular-reference message, not the depth cap")
 
 
 func _test_circular_array_terminates_with_error() -> void:
@@ -219,6 +220,17 @@ func _test_depth_boundary() -> void:
 	check(legal.error_message == "", "value at exactly MAX_DEPTH extracts without error")
 	var over := AssetExtractor.extract(_make_deep(32), {})
 	check(over.error_message != "", "value one level past MAX_DEPTH reports an error")
+
+
+func _test_non_string_keys_survive() -> void:
+	print("\n--- Non-string dictionary keys survive extraction ---")
+	var res := AssetExtractor.extract({"meta": {1: "a", true: "yes"}, "after": "kept"}, {})
+	check(res.error_message == "", "non-string keys produce no error (no silent abort)")
+	check(res.cloned_state is Dictionary and res.cloned_state["meta"] is Dictionary, "subtree not nulled by a non-string key")
+	if res.cloned_state is Dictionary and res.cloned_state["meta"] is Dictionary:
+		check(res.cloned_state["meta"].get("1") == "a", "int key stringified in the clone")
+		check(res.cloned_state["meta"].get("true") == "yes", "bool key stringified in the clone")
+		check(res.cloned_state["after"] == "kept", "sibling values survive")
 
 
 func _test_sentinel_like_string_passes_through() -> void:

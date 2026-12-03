@@ -94,7 +94,11 @@ static func log_request(p_method: String, p_url: String, p_headers: Dictionary, 
 	if level() >= LEVEL_DEBUG:
 		debug("request headers: " + JSON.stringify(redact_headers(p_headers)))
 		if p_body != null:
-			debug("request body: " + JSON.stringify(p_body))
+			var encoding := TypeSafeJson.encode_request(p_body)
+			if encoding.error_message == "":
+				debug("request body: " + encoding.body)
+			else:
+				debug("request body: <unencodable: %s>" % encoding.error_message)
 
 
 static func log_response(p_status: int, p_headers: Dictionary, p_body: Variant) -> void:
