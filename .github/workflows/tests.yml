@@ -1,0 +1,59 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  headless-tests:
+    name: Headless suite (Godot 4.7.2)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Godot 4.7.2
+        run: |
+          curl -fSL -o godot.zip https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip
+          unzip godot.zip
+          chmod +x Godot_v4.7.2-stable_linux.x86_64
+          ./Godot_v4.7.2-stable_linux.x86_64 --version
+
+      - name: Import project
+        run: ./Godot_v4.7.2-stable_linux.x86_64 --headless --path . --import
+
+      - name: Parity checks
+        run: ./Godot_v4.7.2-stable_linux.x86_64 --headless --path . --script res://tests/parity_check.gd
+
+      - name: Asset extractor tests
+        run: ./Godot_v4.7.2-stable_linux.x86_64 --headless --path . --script res://tests/test_asset_extractor.gd
+
+  live-end-to-end:
+    name: Live end-to-end (needs TYPESAFE_API_KEY)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TYPESAFE_API_KEY: ${{ secrets.TYPESAFE_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Godot 4.7.2
+        run: |
+          curl -fSL -o godot.zip https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip
+          unzip godot.zip
+          chmod +x Godot_v4.7.2-stable_linux.x86_64
+          ./Godot_v4.7.2-stable_linux.x86_64 --version
+
+      - name: Import project
+        run: ./Godot_v4.7.2-stable_linux.x86_64 --headless --path . --import
+
+      - name: Run live end-to-end check
+        # Skips green when the secret is not configured; the SDK's live
+        # behavior still gets exercised locally and on any repo with the key.
+        run: |
+          if [ -z "$TYPESAFE_API_KEY" ]; then
+            echo "TYPESAFE_API_KEY not set; skipping live end-to-end check."
+            exit 0
+          fi
+          ./Godot_v4.7.2-stable_linux.x86_64 --headless --path . --script res://tests/live_e2e_check.gd
