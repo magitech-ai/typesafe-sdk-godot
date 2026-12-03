@@ -193,13 +193,14 @@ func _test_typed_and_read_only_dictionaries() -> void:
 	tc["self"] = tc
 	var res2 := AssetExtractor.extract({"t": tc}, {})
 	check(res2.error_message != "", "cyclic typed dictionary terminates with an error")
-	check(res2.error_message.find("nesting depth") != -1, "cyclic typed dictionary falls back to the depth cap")
+	check(res2.error_message.begins_with("Payload exceeds maximum nesting depth"), "cyclic typed dictionary falls back to the depth cap (not marker detection)")
 	check(tc.size() == 1 and tc.has("self"), "cyclic typed dictionary left unmutated")
 
 	var ro := {"x": 1}
 	ro.make_read_only()
 	var res3 := AssetExtractor.extract({"ro": ro}, {})
 	check(res3.error_message == "", "read-only dictionary extracts without error")
+	check(res3.cloned_state is Dictionary and res3.cloned_state["ro"] is Dictionary, "read-only dictionary cloned to a real dict, not a null hole")
 	check(res3.cloned_state["ro"]["x"] == 1, "read-only dictionary values cloned")
 
 	var rc := {}
